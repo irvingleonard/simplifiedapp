@@ -7,6 +7,7 @@ from io import StringIO
 from unittest import TestCase
 from unittest.mock import patch
 
+import asyncio
 import io
 import pathlib
 import sys
@@ -20,6 +21,22 @@ def empty_callable():
 	return 'Ok from test_main.'
 
 
+async def async_greeting(name, *, prefix='Hello') -> str:
+	await asyncio.sleep(0)
+	return f'{prefix}, {name}!'
+
+
+def wrapped_greeting(name):
+	return async_greeting(name)
+
+
+class AsyncCommands:
+	@staticmethod
+	async def fail():
+		await asyncio.sleep(0)
+		raise ValueError('command failed')
+
+
 class TestMain(TestCase):
 	'''
 	Tests for the "main" function
@@ -29,6 +46,25 @@ class TestMain(TestCase):
 		self.test_object = main
 		self.maxDiff = None
 		# sys.path.append(str(pathlib.Path( __file__ ).parent / 'fixtures'))
+
+	@patch('sys.stdout', new_callable=StringIO)
+	def test_async_function(self, mock_stdout):
+		self.test_object(async_greeting, ['Ada', '--async-greeting-prefix', 'Hi'])
+		self.assertEqual('Hi, Ada!', mock_stdout.getvalue())
+
+	@patch('sys.stdout', new_callable=StringIO)
+	def test_function_returning_coroutine(self, mock_stdout):
+		self.test_object(wrapped_greeting, ['Ada'])
+		self.assertEqual('Hello, Ada!', mock_stdout.getvalue())
+
+	def test_async_method_exception(self):
+		with self.assertRaisesRegex(ValueError, 'command failed'):
+			self.test_object(AsyncCommands.fail, [])
+
+	@patch('sys.stdout', new_callable=StringIO)
+	def test_sync_function(self, mock_stdout):
+		self.test_object(empty_callable, [])
+		self.assertEqual('Ok from test_main.', mock_stdout.getvalue())
 
 	@patch('sys.stdout', new_callable=StringIO)
 	def _test_empty_function(self, mock_stdout):

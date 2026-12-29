@@ -297,7 +297,8 @@ def parameters_from_function(function_, function_metadata=None, from_class=False
 		parameters[varkw] = {'default' : {}, 'positional' : False, 'special' : 'varkw'}
 	
 	for param, annotation in annotations.items():
-		parameters[param]['annotation'] = annotation
+		if param != 'return':
+			parameters[param]['annotation'] = annotation
 
 	if function_metadata is None:
 		function_metadata = object_metadata(function_)
