@@ -7,13 +7,18 @@ ToDo:
 '''
 
 from argparse import SUPPRESS, ArgumentDefaultsHelpFormatter, ArgumentParser, RawDescriptionHelpFormatter
-from inspect import getmodule, stack
+from contextlib import closing
+from inspect import getmodule, iscoroutine, stack
 from logging import basicConfig as logging_basicConfig, getLogger
 from logging.handlers import SysLogHandler
 from pprint import pprint as pretty_print
+import asyncio
 import sys
 
-from ._introspection import IS_CLASS, IS_FUNCTION, IS_MODULE, enumerate_object_callables, execute_callable, get_target, object_metadata, parameters_from_class, parameters_from_function
+from ._introspection import (
+	IS_CLASS, IS_FUNCTION, IS_MODULE, enumerate_object_callables, execute_callable, get_target,
+	object_metadata, parameters_from_callable, parameters_from_class, parameters_from_function,
+)
 from . import argparse_patched
 
 __version__ = '0.8.0.dev4'
@@ -234,12 +239,7 @@ class IntrospectedArgumentParser(ArgumentParser):
 		
 	@classmethod
 	def run_callable(cls, callable_, args_w_keys={}):
-		'''Extract argparse info from callable
-        Uses introspection to build a dict out of a callable, usable to build an argparse tree.
-
-        ToDo:
-        - Documentation
-        '''
+		'''Run a CLI target with its parsed arguments and return the output as text.'''
 
 		callable_metadata = object_metadata(callable_)
 		callable_args_w_keys, callable_name = {}, callable_metadata['name']
@@ -255,6 +255,11 @@ class IntrospectedArgumentParser(ArgumentParser):
 					callable_args_w_keys[param_name] = values
 
 		result = execute_callable(callable_, args_w_keys=callable_args_w_keys, callable_metadata=callable_metadata, parameters=parameters)
+		# A regular function wrapping an async function can also return a coroutine.
+		if iscoroutine(result):
+			# Also close it if asyncio.run refuses to start inside an existing loop.
+			with closing(result) as coroutine:
+				result = asyncio.run(coroutine)
 		return str(result)
 
 

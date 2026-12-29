@@ -21,6 +21,28 @@ if __name__ == '__main__':
 	simplifiedapp.main(main)
 ```
 
+### Async functions
+
+Pass an `async def` function to `simplifiedapp.main` just like a synchronous function.
+When the command returns a coroutine, the CLI runs it with `asyncio.run` and prints its result.
+Call `main` from a synchronous entry point with no event loop running in the same thread.
+
+```python
+import asyncio
+import simplifiedapp
+
+
+async def greet(name) -> str:
+    await asyncio.sleep(0)
+    return f"Hello, {name}!"
+
+
+if __name__ == '__main__':
+    simplifiedapp.main(greet)
+```
+
+Save the example as `greet.py` and run `python greet.py Ada` to print `Hello, Ada!`.
+
 ### Classes
 
 The target can also be a class. Subparsers are created for every available and not special method in the class. The class can be "run", meaning it will be instantiated and the object returned. While running class subparsers, you must provide the parameters required by `__init__` and the actual method, if any is needed, and you could also provide optional parameters to both.
